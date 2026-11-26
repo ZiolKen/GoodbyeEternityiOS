@@ -1,0 +1,70 @@
+name: "Build Nemurimouto Unsigned iPA"
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_url: "https://pixeldrain.com/api/file/Wbdxbxra?download"
+        description: "Direct download URL to Xcode project .zip"
+        required: true
+        type: string
+
+jobs:
+  build_ios:
+    runs-on: macos-latest
+    steps:
+      - name: Download and extract Xcode project
+        run: |
+          set -euo pipefail
+          curl -fSL --retry 3 -o archive.zip "${{ inputs.zip_url }}"
+          unzip -q -o archive.zip -d work
+          rm -f archive.zip
+
+          PROJ_PATH=$(find work -maxdepth 3 -name "Unity-iPhone.xcodeproj" -print -quit)
+          if [ -z "$PROJ_PATH" ]; then
+            echo "ERROR: Unity-iPhone.xcodeproj not found in zip!"
+            exit 1
+          fi
+          PROJ_DIR=$(dirname "$PROJ_PATH")
+          echo "PROJ_DIR=$PROJ_DIR" >> "$GITHUB_ENV"
+          echo "Found Xcode project at: $PROJ_DIR"
+
+      - name: Fix executable permissions for Windows-zipped scripts
+        run: |
+          set -euo pipefail
+          cd "$PROJ_DIR"
+          sed -i '' 's/\r$//' process_symbols.sh process_symbols_il2cpp.sh validate-tbd.sh 2>/dev/null || true
+          chmod +x process_symbols.sh process_symbols_il2cpp.sh validate-tbd.sh usymtool usymtoolarm64 2>/dev/null || true
+
+      - name: Archive and package unsigned IPA
+        run: |
+          set -euo pipefail
+          cd "$PROJ_DIR"
+          xcodebuild -list -project "Unity-iPhone.xcodeproj"
+
+          xcodebuild archive \
+            -project "Unity-iPhone.xcodeproj" \
+            -scheme "Unity-iPhone" \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/Nemurimouto.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
+
+          rm -rf "$RUNNER_TEMP/Payload"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -a "$RUNNER_TEMP/Nemurimouto.xcarchive/Products/Applications/"*.app "$RUNNER_TEMP/Payload/"
+
+          cd "$RUNNER_TEMP"
+          zip -qry "Nemurimouto-v0.10-iOS.ipa" Payload
+          ls -lh "Nemurimouto-v0.10-iOS.ipa"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nemurimouto-v0.10-iOS
+          path: ${{ runner.temp }}/Nemurimouto-v0.10-iOS.ipa
+          retention-days: 3
