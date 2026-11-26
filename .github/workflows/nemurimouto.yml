@@ -3,9 +3,10 @@ name: "Build Nemurimouto Unsigned iPA"
 on:
   workflow_dispatch:
     inputs:
-      zip_url: "https://pixeldrain.com/api/file/Wbdxbxra?download"
+      zip_url:
         description: "Direct download URL to Xcode project .zip"
         required: true
+        default: "https://pixeldrain.com/api/file/Wbdxbxra?download"
         type: string
 
 jobs:
