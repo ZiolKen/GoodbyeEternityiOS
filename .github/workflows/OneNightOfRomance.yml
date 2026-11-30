@@ -1,0 +1,111 @@
+name: Build OneNightOfRomance iOS IPA (Unsigned)
+
+on:
+  workflow_dispatch:
+    inputs:
+      xcode_zip_url:
+        description: 'Direct download URL to Xcode_OneNightOfRomance.zip'
+        default: 'https://pixeldrain.com/api/file/RdqKoo3g'
+        required: true
+        type: string
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check Xcode environment
+        run: |
+          uname -m
+          xcodebuild -version
+          df -h
+
+      - name: Download & extract Xcode project
+        env:
+          XCODE_ZIP_URL: ${{ inputs.xcode_zip_url }}
+        run: |
+          set -euo pipefail
+          curl -fSL --retry 3 -o "$GITHUB_WORKSPACE/xcode.zip" "$XCODE_ZIP_URL"
+          ls -lh "$GITHUB_WORKSPACE/xcode.zip"
+
+          mkdir -p "$GITHUB_WORKSPACE/xcode_src"
+          unzip -q -o "$GITHUB_WORKSPACE/xcode.zip" -d "$GITHUB_WORKSPACE/xcode_src"
+          rm -f "$GITHUB_WORKSPACE/xcode.zip"
+
+          PROJ_PATH=$(find "$GITHUB_WORKSPACE/xcode_src" -maxdepth 4 -name "Unity-iPhone.xcodeproj" -type d | head -n 1)
+          if [ -z "$PROJ_PATH" ]; then
+            echo "::error::Khong tim thay Unity-iPhone.xcodeproj trong file zip!"
+            ls -la "$GITHUB_WORKSPACE/xcode_src"
+            exit 1
+          fi
+
+          PROJ_DIR=$(dirname "$PROJ_PATH")
+          echo "Found Xcode project at: $PROJ_DIR"
+          echo "PROJ_DIR=$PROJ_DIR" >> "$GITHUB_ENV"
+
+      - name: Prepare scripts, permissions & validate Info.plist
+        run: |
+          set -euo pipefail
+          plutil -lint "$PROJ_DIR/Info.plist"
+
+          find "$PROJ_DIR" -name "*.sh" -exec sed -i '' 's/\r$//' {} + -exec chmod +x {} +
+          find "$PROJ_DIR/Il2CppOutputProject/IL2CPP/build" -type f \
+            \( -name "il2cpp" -o -name "il2cpp-compile" -o -name "bee_backend" -o -name "UnityLinker" \) \
+            -exec chmod +x {} +
+
+      - name: Archive unsigned Release build
+        run: |
+          set -euo pipefail
+          cd "$PROJ_DIR"
+          xcodebuild -list -project Unity-iPhone.xcodeproj
+
+          xcodebuild archive \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -configuration Release \
+            -archivePath "$GITHUB_WORKSPACE/build/OneNightOfRomance.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            ENABLE_USER_SCRIPT_SANDBOXING=NO \
+            | tee "$GITHUB_WORKSPACE/xcodebuild.log"
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find "$GITHUB_WORKSPACE/build/OneNightOfRomance.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::Khong tim thay file .app trong xcarchive!"
+            exit 1
+          fi
+
+          echo "App bundle: $APP_PATH"
+          ls -la "$APP_PATH"
+          ls -la "$APP_PATH/Frameworks" || true
+
+          rm -rf "$GITHUB_WORKSPACE/ipa_stage"
+          mkdir -p "$GITHUB_WORKSPACE/ipa_stage/Payload"
+          cp -a "$APP_PATH" "$GITHUB_WORKSPACE/ipa_stage/Payload/"
+          cd "$GITHUB_WORKSPACE/ipa_stage"
+          zip -qry "$GITHUB_WORKSPACE/OneNightOfRomance-v1.0-iOS.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/OneNightOfRomance-v1.0-iOS.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OneNightOfRomance-v1.0-iOS
+          path: ${{ github.workspace }}/OneNightOfRomance-v1.0-iOS.ipa
+          retention-days: 7
+
+      - name: Upload xcodebuild log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-failure-log
+          path: ${{ github.workspace }}/xcodebuild.log
+          retention-days: 3
