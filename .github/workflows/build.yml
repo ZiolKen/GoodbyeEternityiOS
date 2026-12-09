@@ -18,25 +18,25 @@ jobs:
           echo $ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION
           node -v
           set -xe
-          wget -O archive.zip "https://pixeldrain.com/api/file/qe3eMh3D?download"
+          wget -O archive.zip "https://pixeldrain.com/api/file/29qc47Ag"
           unzip -o archive.zip -d .
-          xcodebuild -list -project "LivingTogether.xcodeproj"
+          xcodebuild -list -project "Darling Touch.xcodeproj"
           xcodebuild archive \
-            -project "LivingTogether.xcodeproj" \
-            -scheme "LivingTogether" \
-            -archivePath "LivingTogether.xcarchive" \
+            -project "Darling Touch.xcodeproj" \
+            -scheme "Darling Touch" \
+            -archivePath "Darling Touch.xcarchive" \
             -configuration Release \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO
           mkdir Payload
-          mv LivingTogether.xcarchive/Products/Applications/*.app Payload/
-          zip -r LivingTogether-v1.0-iOS.ipa Payload
-          mv LivingTogether-v1.0-iOS.ipa ${{ runner.temp }}/LivingTogether-v1.0-iOS.ipa
+          mv Darling\ Touch.xcarchive/Products/Applications/*.app Payload/
+          zip -r DarlingTouch-v0.15.0-iOS.ipa Payload
+          mv DarlingTouch-v0.15.0-iOS.ipa ${{ runner.temp }}/DarlingTouch-v0.15.0-iOS.ipa
       - name: upload application
         uses: actions/upload-artifact@v4
         with:
-          name: "LivingTogether"
-          path: ${{ runner.temp }}/LivingTogether-v1.0-iOS.ipa
+          name: "Darling Touch"
+          path: ${{ runner.temp }}/DarlingTouch-v0.15.0-iOS.ipa
           # You can also archive the entire directory
           # Path: ${{ runner.temp }}/build
           retention-days: 3
