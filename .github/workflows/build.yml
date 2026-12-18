@@ -1,6 +1,6 @@
 name: "Build iOS Unsigned iPA"
 
-on: [push]
+on: workflow_dispatch
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
