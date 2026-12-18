@@ -5,7 +5,7 @@ on:
     inputs:
       xcode_zip_url:
         description: 'Direct download URL to Xcode_FemmeSoule.zip'
-        default: 'https://pixeldrain.com/api/file/AYjmA6WH'
+        default: 'https://pixeldrain.com/api/file/8zL9vJni'
         required: true
         type: string
 
